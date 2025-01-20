@@ -46,6 +46,35 @@ get_token <- function(username, password, base_url = "https://developers.flowwor
 
 # Inputs:
 # - token: The user token to authenticate http request
+# - site_name: The Flowworks site name
+# - base_url: API endpoint
+#
+# Outputs:
+# - The Flowworks site id of the site as a character string
+get_site_id_from_name <- function(token, site_name, base_url = "https://developers.flowworks.com/fwapi/v2") {
+  # Define endpoint URL
+  url <- paste0(base_url, "/sites")
+  
+  # Define HTTP Request
+  req <- request(url) %>%
+    req_url_query(siteNameFilter = site_name) %>%
+    req_headers(Authorization = paste("Bearer", token))
+  
+  # Perform Request and Format Response
+  resp <- req_perform(req) %>%
+    resp_body_json()
+  
+  if(length(resp$Resources) > 1) {
+    stop("Site name not unique. Multiple sites found.")
+  } else if(length(resp$Resources) == 0) {
+    stop("No site found with that name.")
+  }
+  
+  return(as.character(resp$Resources[[1]]$Id))
+}
+
+# Inputs:
+# - token: The user token to authenticate http request
 # - site_id: The site ID
 # - channel_id: The channel ID
 # - start_date: The start date for downloaded data in format yyyy-mm-ddThh:mm:ss. Period is inclusive of start_date.
@@ -290,7 +319,10 @@ dl_multi_site <- function(token, directory, site_names_list, common_channel_name
 }
 
 # EXAMPLE USAGE
-# token <- get_token(username = "****", password = "****")
+# token <- get_token(username = ****, password = ****)
+# df <- get_site_lookup(token)
+# 
+# 
 # directory <- "H:/ISDP/3_Projects/1_City_Wide/Monitoring/Data_Management/400_Project_Work/R Tools/flowworks_download/csvs/COV"
 # site_names_list <- fread("site_assignments.csv") %>% filter(assignment == "COV") %>% pull(site_name)
 # common_channel_names_list = c("Final Depth", "Final Velocity", "Final Flow")
