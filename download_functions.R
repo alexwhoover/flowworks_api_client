@@ -76,6 +76,63 @@ get_site_id_from_name <- function(token, site_name, base_url = "https://develope
 # Inputs:
 # - token: The user token to authenticate http request
 # - site_id: The site ID
+# - base_url: The base url for the http request
+#
+# Output:
+# - A dataframe with columns site_id, channel_name, channel_id, channel_type, channel_unit
+# - Output contains all channels for a given site
+get_channels <- function(token, site_id, base_url = "https://developers.flowworks.com/fwapi/v2") {
+  # Define endpoint URL
+  url <- paste0(base_url, "/sites/", site_id, "/channels")
+  
+  # Create the request to be sent
+  req <- request(url) %>%
+    req_headers(Authorization = paste("Bearer", token))
+  
+  # Send the request
+  resp <- req_perform(req) %>%
+    resp_body_json()
+  
+  # Reformat the response to a dataframe
+  df <- map_dfr(resp$Resources, ~ data.frame(
+    channel_name = .x$Name,
+    channel_id = .x$Id,
+    channel_type = ifelse(!is.null(.x$ChannelType), .x$ChannelType, NA),
+    channel_unit = ifelse(!is.null(.x$Unit), .x$Unit, NA),
+    stringsAsFactors = FALSE
+  )) %>%
+    mutate(site_id = site_id) %>%
+    select(site_id, everything())
+  
+  return(df)
+}
+
+# Inputs:
+# - token: The user token to authenticate http request
+# - site_id: The Flowworks site ID
+# - channel_name: The Flowworks channel name
+# - base_url: API endpoint
+#
+# Outputs:
+# - The Flowworks channel id as a character string
+get_channel_id_from_name <- function(token, site_id, channel_name, base_url = "https://developers.flowworks.com/fwapi/v2") {
+  df_channels <- get_channels(token, site_id)
+  
+  if(!(channel_name %in% df_channels$channel_name)) {
+    stop("Channel name does not exist for site.")
+  }
+  
+  
+  channel_id <- df_channels %>%
+    filter(channel_name == !!channel_name) %>%
+    pull(channel_id)
+  
+  return(as.character(channel_id))
+}
+
+# Inputs:
+# - token: The user token to authenticate http request
+# - site_id: The site ID
 # - channel_id: The channel ID
 # - start_date: The start date for downloaded data in format yyyy-mm-ddThh:mm:ss. Period is inclusive of start_date.
 # - end_date: The end date for downloaded data in format yyyy-mm-ddThh:mm:ss. Period is inclusive of end_date.
@@ -165,39 +222,7 @@ dl_multi_channel_by_id <- function(token, site_id, channel_list, header_list, st
   return(df)
 }
 
-# Inputs:
-# - token: The user token to authenticate http request
-# - site_id: The site ID
-# - base_url: The base url for the http request
-#
-# Output:
-# - A dataframe with columns site_id, channel_name, channel_id, channel_type, channel_unit
-# - Output contains all channels for a given site
-get_channels <- function(token, site_id, base_url = "https://developers.flowworks.com/fwapi/v2") {
-  # Define endpoint URL
-  url <- paste0(base_url, "/sites/", site_id, "/channels")
-  
-  # Create the request to be sent
-  req <- request(url) %>%
-    req_headers(Authorization = paste("Bearer", token))
-  
-  # Send the request
-  resp <- req_perform(req) %>%
-    resp_body_json()
-  
-  # Reformat the response to a dataframe
-  df <- map_dfr(resp$Resources, ~ data.frame(
-    channel_name = .x$Name,
-    channel_id = .x$Id,
-    channel_type = ifelse(!is.null(.x$ChannelType), .x$ChannelType, NA),
-    channel_unit = ifelse(!is.null(.x$Unit), .x$Unit, NA),
-    stringsAsFactors = FALSE
-  )) %>%
-    mutate(site_id = site_id) %>%
-    select(site_id, everything())
-  
-  return(df)
-}
+
 
 # Inputs:
 # - token: user token to authenticate http request
