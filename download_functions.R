@@ -64,13 +64,26 @@ get_site_id_from_name <- function(token, site_name, base_url = "https://develope
   resp <- req_perform(req) %>%
     resp_body_json()
   
-  if(length(resp$Resources) > 1) {
-    stop("Site name not unique. Multiple sites found.")
-  } else if(length(resp$Resources) == 0) {
+  if(length(resp$Resources) == 0) {
     stop("No site found with that name.")
   }
   
-  return(as.character(resp$Resources[[1]]$Id))
+  # Reformat the response to a dataframe
+  # This is necessary because the siteNameFilter is not an exact match. It can return multiple sites if the name is included in another.
+  # Ex. DTN_CSO001 and DTN_CSO001_OLD
+   site_id <- map_dfr(resp$Resources, ~ data.frame(
+    site_name = .x$Name,
+    site_id = .x$Id,
+    stringsAsFactors = FALSE
+  )) %>%
+    filter(site_name == !!site_name) %>%
+     pull(site_id)
+  
+  if(length(site_id) > 1) {
+    warning("Site name not unique. Multiple sites found.")
+  }
+  
+  return(as.character(site_id))
 }
 
 # Inputs:
@@ -130,6 +143,8 @@ get_channel_id_from_name <- function(token, site_id, channel_name, base_url = "h
   return(as.character(channel_id))
 }
 
+
+
 # Inputs:
 # - token: The user token to authenticate http request
 # - site_id: The site ID
@@ -186,6 +201,35 @@ dl_channel_by_id <- function(token, site_id, channel_id, start_date = NA, end_da
 
 # Inputs:
 # - token: The user token to authenticate http request
+# - site_name: The site name
+# - channel_name: The channel name
+# - start_date: The start date for downloaded data in format yyyy-mm-ddThh:mm:ss. Period is inclusive of start_date.
+# - end_date: The end date for downloaded data in format yyyy-mm-ddThh:mm:ss. Period is inclusive of end_date.
+# - interval_unit: To be used if not using start_date and end_date. Options are 'Y', 'M', 'D', 'HH', 'MM', 'SS'
+# - interval_duration: To be used if not using start_date and end_date. An integer specifying the number of interval units to retrieve.
+# - base_url: The base url for the http request
+#
+# Output:
+# - A dataframe with column headers 'datetime' and 'value'
+#
+# Example:
+# - start_date = '2015-01-01T00:00:00' and end_date = '2015-12-31T11:55:00' will download all data from 2015
+# - interval_unit = 'M' and interval_duration = 5 will download the last 5 months of data
+dl_channel_by_name <- function(token, site_name, channel_name, start_date = NA, end_date = NA, interval_unit = NA, interval_duration = NA, base_url = "https://developers.flowworks.com/fwapi/v2") {
+  # Get site_id and channel_id from names
+  site_id <- get_site_id_from_name(token, site_name, base_url)
+  channel_id <- get_channel_id_from_name(token, site_id, channel_name, base_url)
+  
+  # Download data
+  df <- dl_channel_by_id(token, site_id, channel_id, start_date, end_date, interval_unit, interval_duration, base_url)
+  
+  return(df)
+}
+
+
+
+# Inputs:
+# - token: The user token to authenticate http request
 # - site_id: The site ID
 # - channel_list: A list of channel ID's
 # - header_list: A list of corresponding header names for channel_list. channel_list and headers_list must of same length.
@@ -221,7 +265,6 @@ dl_multi_channel_by_id <- function(token, site_id, channel_list, header_list, st
   
   return(df)
 }
-
 
 
 # Inputs:
@@ -348,10 +391,11 @@ dl_multi_site <- function(token, directory, site_names_list, common_channel_name
 # df <- get_site_lookup(token)
 # 
 # 
-# directory <- "H:/ISDP/3_Projects/1_City_Wide/Monitoring/Data_Management/400_Project_Work/R Tools/flowworks_download/csvs/COV"
-# site_names_list <- fread("site_assignments.csv") %>% filter(assignment == "COV") %>% pull(site_name)
+# directory <- "C:/Git/FlowworksAPI/Downloads"
+# site_names_list <- fread("CSO_sites.csv", header = FALSE) %>% pull()
 # common_channel_names_list = c("Final Depth", "Final Velocity", "Final Flow")
 # header_list = c("Depth (mm)", "Velocity (m/s)", "Flow (L/s)")
-# start_date = "2015-01-01T00:00:00"
+# start_date = "2024-01-01T00:00:00"
+# end_date = "2024-12-31T23:59:00"
 # 
-# dl_multi_site(token, directory, site_names_list, common_channel_names_list, header_list, start_date)
+# dl_multi_site(token, directory, site_names_list, common_channel_names_list, header_list, start_date, end_date)
