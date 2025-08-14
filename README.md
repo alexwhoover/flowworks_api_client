@@ -46,7 +46,7 @@ client.dl_channels_to_csv(
 	["Channel 1", "Channel 2", "Channel 3"],
 	path="data/output.csv",
 	start_date="YYYY-MM-DDTHH:MM:SS",  # Optional: filter by date
-    end_date="YYYY-MM-DDTHH:MM:SS"     # Optional: filter by date
+    	end_date="YYYY-MM-DDTHH:MM:SS"     # Optional: filter by date
 )
 ```
 
@@ -56,8 +56,8 @@ client.dl_channels_to_csv(
 df = client.dl_channels(
 	"SITE_NAME",
 	["Channel 1", "Channel 2"]
-    start_date="YYYY-MM-DDTHH:MM:SS",  # Optional: filter by date
-    end_date="YYYY-MM-DDTHH:MM:SS"     # Optional: filter by date
+    	start_date="YYYY-MM-DDTHH:MM:SS",  # Optional: filter by date
+    	end_date="YYYY-MM-DDTHH:MM:SS"     # Optional: filter by date
 )
 ```
 
